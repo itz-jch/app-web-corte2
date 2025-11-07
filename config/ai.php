@@ -1,0 +1,9 @@
+<?php
+return [
+    'gemini' => [
+        'api_key' => 'AIzaSyBupmXuFmELMqNbd3yWqgPdZel75kdljgw',
+        'model' => 'gemini-2.5-flash',
+        'temperature' => 0.7,
+        'max_tokens' => 1000
+    ]
+];
