@@ -2,7 +2,10 @@
 session_start();
 require_once __DIR__ . '/../../vendor/autoload.php';
 
+use Application\UseCases\Persona\AutenticarPersona;
 use Application\UseCases\Usuario\AutenticarUsuario;
+use Infrastructure\Repositories\MySQLPersonaRepository;
+use Infrastructure\Repositories\MySQLActoresRepository;
 use Infrastructure\Repositories\MySQLUsuarioRepository;
 
 $error = '';
@@ -11,17 +14,41 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $email = $_POST['email'] ?? '';
     $password = $_POST['password'] ?? '';
 
-    $repository = new MySQLUsuarioRepository();
-    $autenticar = new AutenticarUsuario($repository);
+    // Intentar autenticar con Persona (nuevo sistema)
+    try {
+        $personaRepo = new MySQLPersonaRepository();
+        $actoresRepo = new MySQLActoresRepository();
+        $autenticarPersona = new AutenticarPersona($personaRepo, $actoresRepo);
+        $resultado = $autenticarPersona->ejecutar($email, $password);
+        
+        if ($resultado['success']) {
+            $_SESSION['usuario'] = $resultado['usuario'];
+            header('Location: dashboard.php');
+            exit;
+        }
+    } catch (\Exception $e) {
+        // Si falla, intentar con el sistema antiguo
+    }
 
-    $resultado = $autenticar->ejecutar($email, $password);
+    // Fallback: intentar con el sistema antiguo de usuarios
+    try {
+        $usuarioRepo = new MySQLUsuarioRepository();
+        $autenticarUsuario = new AutenticarUsuario($usuarioRepo);
+        $resultado = $autenticarUsuario->ejecutar($email, $password);
+        
+        if ($resultado['success']) {
+            $_SESSION['usuario'] = $resultado['usuario'];
+            header('Location: dashboard.php');
+            exit;
+        } else {
+            $error = $resultado['message'];
+        }
+    } catch (\Exception $e) {
+        $error = 'Error al autenticar. Por favor intente nuevamente.';
+    }
 
-    if ($resultado['success']) {
-        $_SESSION['usuario'] = $resultado['usuario'];
-        header('Location: dashboard.php');
-        exit;
-    } else {
-        $error = $resultado['message'];
+    if (empty($error)) {
+        $error = 'Credenciales inválidas';
     }
 }
 ?>
